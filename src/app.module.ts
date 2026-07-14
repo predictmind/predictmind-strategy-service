@@ -1,10 +1,12 @@
 import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
 import { HealthController } from "./health/health.controller";
-import { StrategyController } from "./strategy/strategy.controller";
+import { PrismaModule } from "./prisma/prisma.module";
+import { StrategyModule } from "./strategy/strategy.module";
 
 @Module({
-  imports: [],
-  controllers: [HealthController, StrategyController],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, StrategyModule],
+  controllers: [HealthController],
   providers: [],
 })
 export class AppModule {}

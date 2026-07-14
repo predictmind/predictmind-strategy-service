@@ -1,0 +1,61 @@
+// PredictMind strategy service schema.
+// PostgreSQL via the portable DATABASE_URL contract, in this service's own
+// "strategy" schema. Stores generated/saved strategies, their versions, and the
+// PredictScore used to rank the library.
+//
+// Note: the design doc splits rules into entry/exit/stop/take-profit/position
+// columns; we store the unified rule spec + risk params as JSON (the rule spec
+// already contains entry & exit conditions), which is more flexible and matches
+// the backtest engine's format exactly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StrategyStatus {
+  DRAFT
+  TESTING
+  VALIDATED
+  ARCHIVED
+}
+
+model Strategy {
+  id           String         @id @default(uuid()) @db.Uuid
+  userId       String?        @db.Uuid
+  name         String
+  symbol       String
+  timeframe    String
+  status       StrategyStatus @default(DRAFT)
+  predictScore Decimal        @default(0) @db.Decimal(5, 1)
+  grade        String         @default("D")
+  source       String         @default("generated") // generated | manual | clone
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  versions StrategyVersion[]
+
+  @@index([status, predictScore])
+  @@index([symbol, timeframe])
+  @@map("strategies")
+}
+
+model StrategyVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  strategyId    String   @db.Uuid
+  strategy      Strategy @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  ruleSpec      Json // { entry: {...}, exit: {...} }
+  riskParams    Json     @default("{}")
+  predictScore  Decimal  @default(0) @db.Decimal(5, 1)
+  grade         String   @default("D")
+  metrics       Json     @default("{}") // out-of-sample metrics snapshot
+  createdAt     DateTime @default(now())
+
+  @@unique([strategyId, versionNumber])
+  @@map("strategy_versions")
+}
